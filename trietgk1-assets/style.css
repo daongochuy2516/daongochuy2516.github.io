@@ -371,6 +371,47 @@ kbd { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size:
 .ans-key { font-weight: 600; padding: 1px 7px; border-radius: 5px; background: var(--ok-soft); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent); }
 .ans-flag { font-weight: 500; padding: 1px 7px; border-radius: 5px; background: var(--warn-soft); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); }
 .ans-item mark { background: color-mix(in srgb, var(--warn) 32%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
+/* card view: one question per frame */
+.ans-cardview { display: grid; gap: 10px; }
+.card-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.card-nav .btn { min-width: 96px; }
+.card-pos { font-weight: 600; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ans-card { content-visibility: visible; padding: 20px 22px; border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.ans-card .rv-top { margin-bottom: 10px; }
+.ans-card .rv-q { font-size: 16.5px; margin-bottom: 14px; line-height: 1.45; }
+.ans-card .rv-opts { gap: 6px; font-size: 15px; }
+.ans-card .rv-opt { padding: 9px 12px; border-radius: 8px; }
+.ans-card .rv-opt b { width: 22px; }
+.ans-cardview .kbd-hint { margin-top: 2px; text-align: center; }
+/* go to question (Ctrl+K) */
+.ans-row-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#gotoBtn kbd { margin-left: 4px; color: var(--muted); }
+.goto {
+  position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 50;
+  width: min(360px, calc(100vw - 32px)); padding: 12px 14px; display: grid; gap: 8px;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow-md);
+}
+.goto { animation: goto-in .22s cubic-bezier(.16, 1, .3, 1); }
+.goto-backdrop {
+  position: fixed; inset: 0; z-index: 49; background: rgba(0, 0, 0, .45);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  animation: goto-fade .18s ease;
+}
+@keyframes goto-fade { from { opacity: 0; } }
+@keyframes goto-in { from { opacity: 0; transform: translateX(-50%) translateY(-6px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .goto, .goto-backdrop { animation: none; } }
+.goto-field { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.goto-field input {
+  flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface-2); outline: none; font-size: 15px; font-variant-numeric: tabular-nums;
+}
+.goto-field input:focus { border-color: var(--primary); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent); }
+.goto-hint { font-size: 12px; color: var(--muted); }
+.ans-item.flash { animation: ans-flash 1.4s ease-out; }
+@keyframes ans-flash {
+  0%, 30% { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
+  100% { border-color: var(--border); box-shadow: none; }
+}
 .to-top {
   position: fixed; right: 16px; bottom: 16px; width: 44px; height: 44px; border-radius: 12px;
   border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 18px;
@@ -399,4 +440,5 @@ kbd { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size:
   .ans-sticky { position: static; padding: 0; margin: 0 0 16px; }
   .ans-head { flex-direction: column; gap: 10px; }
   .ans-head h1 { font-size: 20px; }
+  #gotoBtn kbd { display: none; }
 }

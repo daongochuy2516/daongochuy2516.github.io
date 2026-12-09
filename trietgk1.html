@@ -221,16 +221,28 @@
           <input type="search" id="ansSearch" placeholder="Tìm theo nội dung, đáp án hoặc số câu…" autocomplete="off" spellcheck="false" aria-label="Tìm câu hỏi">
         </label>
         <div class="ans-row">
-          <span class="muted small" id="ansCount"></span>
+          <div class="ans-row-left">
+            <span class="muted small" id="ansCount"></span>
+            <button class="btn btn-ghost btn-sm" id="gotoBtn" title="Đi tới câu (Ctrl+K)">Đi tới câu <kbd>Ctrl K</kbd></button>
+          </div>
           <div class="chips small" id="ansView">
             <button data-v="full">Đầy đủ</button>
             <button data-v="compact">Chỉ đáp án đúng</button>
+            <button data-v="card">Thẻ</button>
           </div>
         </div>
       </div>
     </div>
 
     <div id="ansList" class="review-list"></div>
+    <div class="goto-backdrop hidden" id="gotoBackdrop"></div>
+    <div class="goto hidden" id="gotoBox" role="dialog" aria-label="Đi tới câu">
+      <label class="goto-field">
+        <span>Đi tới câu</span>
+        <input type="text" inputmode="numeric" id="gotoInput" autocomplete="off" spellcheck="false" placeholder="vd 422">
+      </label>
+      <div class="goto-hint" id="gotoHint"><kbd>Enter</kbd> đi tới · <kbd>Esc</kbd> đóng</div>
+    </div>
     <button class="to-top hidden" id="toTop" title="Lên đầu trang" aria-label="Lên đầu trang">↑</button>
   </main>
 

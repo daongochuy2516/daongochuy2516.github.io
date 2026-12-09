@@ -829,10 +829,14 @@
   // Original questions in source order, options A–D unshuffled, correct one highlighted.
   const ANS_KEY = 'triet_answers';
   const ANS_HASH = '#dap-an';
-  const ans = Object.assign({ bank: 'p1', view: 'full' }, store.get(ANS_KEY, {}));
+  const ans = Object.assign({ bank: 'p1', view: 'full', pos: {} }, store.get(ANS_KEY, {}));
   if (!BANKS[ans.bank]) ans.bank = 'p1';
-  if (ans.view !== 'compact') ans.view = 'full';
+  if (ans.view !== 'compact' && ans.view !== 'card') ans.view = 'full';
+  if (!ans.pos || typeof ans.pos !== 'object') ans.pos = {};
   let ansQuery = '';
+  let ansHits = [];   // current filtered keys (card view walks through these)
+  let ansHq = '';     // folded query to highlight
+  let cardIdx = 0;
   let ansReturn = 'home';
   let ansPushed = false;
 
@@ -887,40 +891,157 @@
     const fq = fold(raw);
     const numMatch = fq.match(/^(?:cau\s*)?(\d+)$/);
     const keys = BANKS[ans.bank] || [];
+    const card = ans.view === 'card';
     let hits;
     let hq = '';
+    let jumpTo = null;
     if (!fq) hits = keys;
     else if (numMatch) {
       const n = parseInt(numMatch[1], 10);
-      hits = keys.filter((k) => ALL[k].n === n);
+      if (card) { hits = keys; jumpTo = keys.find((k) => ALL[k].n === n) || null; } // card view: jump, don't filter
+      else hits = keys.filter((k) => ALL[k].n === n);
     } else {
       hq = fq;
       hits = keys.filter((k) => { const F = foldedOf(k); return F.q.includes(fq) || F.o.some((o) => o.includes(fq)); });
     }
 
-    $('ansCount').textContent = fq
+    $('ansCount').textContent = fq && !(card && numMatch)
       ? `Tìm thấy ${hits.length} / ${keys.length} câu`
       : `${keys.length} câu`;
 
+    ansHits = hits;
+    ansHq = hq;
     if (!hits.length) {
       $('ansList').innerHTML = '<div class="empty">Không tìm thấy câu nào khớp.</div>';
       return;
     }
-    const compact = ans.view === 'compact';
+    if (card) {
+      // keep the remembered question if it's still in the list, else start from the top
+      const want = jumpTo || ans.pos[ans.bank];
+      const i = want ? hits.indexOf(want) : -1;
+      cardIdx = i >= 0 ? i : 0;
+      $('ansList').innerHTML = `
+      <div class="ans-cardview">
+        <div class="card-nav">
+          <button class="btn btn-ghost" data-step="-1">← Trước</button>
+          <span class="card-pos" id="cardPos"></span>
+          <button class="btn btn-ghost" data-step="1">Sau →</button>
+        </div>
+        <div id="cardSlot"></div>
+        <p class="kbd-hint">Phím tắt: <kbd>←</kbd>/<kbd>A</kbd>, <kbd>↑</kbd>/<kbd>W</kbd> câu trước · <kbd>→</kbd>/<kbd>D</kbd>, <kbd>↓</kbd>/<kbd>S</kbd> câu sau · <kbd>Ctrl</kbd>+<kbd>K</kbd> đi tới câu · <kbd>/</kbd> tìm</p>
+      </div>`;
+      renderCard();
+      return;
+    }
+    $('ansList').innerHTML = hits.map((k) => ansItemHtml(k, hq, ans.view === 'compact')).join('');
+  }
+
+  function ansItemHtml(k, hq, compact, extraCls) {
+    const q = ALL[k];
     const showBank = ans.bank === 'all';
-    $('ansList').innerHTML = hits.map((k) => {
-      const q = ALL[k];
-      const opts = compact
-        ? `<div class="rv-opt correct"><b>${LETTERS[q.a]}.</b><span>${hl(q.o[q.a], hq)}</span></div>`
-        : q.o.map((o, i) => `<div class="rv-opt ${i === q.a ? 'correct' : ''}"><b>${LETTERS[i]}.</b><span>${hl(o, hq)}</span></div>`).join('');
-      return `
-      <div class="rv ans-item">
+    const opts = compact
+      ? `<div class="rv-opt correct"><b>${LETTERS[q.a]}.</b><span>${hl(q.o[q.a], hq)}</span></div>`
+      : q.o.map((o, i) => `<div class="rv-opt ${i === q.a ? 'correct' : ''}"><b>${LETTERS[i]}.</b><span>${hl(o, hq)}</span></div>`).join('');
+    return `
+      <div class="rv ans-item${extraCls ? ' ' + extraCls : ''}" data-k="${esc(k)}">
         <div class="rv-top"><span class="ans-num">Câu ${q.n}</span>${showBank ? `<span class="muted">${esc(q.bankName)}</span>` : ''}<span class="ans-key">Đáp án ${LETTERS[q.a]}</span>${wrongSet.has(k) ? '<span class="ans-flag">Từng làm sai</span>' : ''}</div>
         <p class="rv-q">${hl(q.q, hq)}</p>
         <div class="rv-opts">${opts}</div>
       </div>`;
-    }).join('');
   }
+
+  function renderCard() {
+    const slot = $('cardSlot');
+    if (!slot || !ansHits.length) return;
+    const k = ansHits[cardIdx];
+    slot.innerHTML = ansItemHtml(k, ansHq, false, 'ans-card');
+    $('cardPos').textContent = `${cardIdx + 1} / ${ansHits.length}`;
+    $('ansList').querySelector('[data-step="-1"]').disabled = cardIdx === 0;
+    $('ansList').querySelector('[data-step="1"]').disabled = cardIdx === ansHits.length - 1;
+    ans.pos[ans.bank] = k; store.set(ANS_KEY, ans);
+  }
+
+  function stepCard(d) {
+    const i = Math.max(0, Math.min(ansHits.length - 1, cardIdx + d));
+    if (i === cardIdx) return;
+    cardIdx = i;
+    renderCard();
+    const nav = $('ansList').querySelector('.card-nav');
+    if (nav && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ block: 'start' });
+  }
+
+  // ---- Go to question (Ctrl+K) ----
+  const GOTO_HINT = '<kbd>Enter</kbd> đi tới · <kbd>Esc</kbd> đóng';
+  function openGoto() {
+    if (!visible('answers')) openAnswers();
+    if (!visible('answers')) return; // blocked (quiz in progress)
+    $('gotoBox').classList.remove('hidden');
+    $('gotoBackdrop').classList.remove('hidden');
+    $('gotoHint').innerHTML = GOTO_HINT;
+    const inp = $('gotoInput');
+    inp.value = ''; inp.focus();
+  }
+  function closeGoto() {
+    $('gotoBox').classList.add('hidden');
+    $('gotoBackdrop').classList.add('hidden');
+  }
+
+  function gotoQuestion(raw) {
+    const m = fold(raw.trim()).match(/^(?:cau\s*)?(\d+)$/);
+    if (!m) { $('gotoHint').textContent = 'Nhập số câu, vd 422.'; $('gotoInput').select(); return; }
+    const n = parseInt(m[1], 10);
+    const k = (BANKS[ans.bank] || []).find((x) => ALL[x].n === n);
+    if (!k) {
+      const bank = DATA.banks.find((b) => b.id === ans.bank);
+      $('gotoHint').textContent = `Không có câu ${n} trong ${bank ? bank.name : 'bộ này'}.`;
+      $('gotoInput').select(); // next keystroke replaces the bad number
+      return;
+    }
+    closeGoto();
+    if (!ansHits.includes(k)) { // hidden by the current search → clear it
+      $('ansSearch').value = ''; ansQuery = ''; renderAnswers();
+    }
+    if (ans.view === 'card') {
+      cardIdx = ansHits.indexOf(k);
+      renderCard();
+      const nav = $('ansList').querySelector('.card-nav');
+      if (nav && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ block: 'start' });
+      return;
+    }
+    const el = $('ansList').querySelector(`[data-k="${CSS.escape(k)}"]`);
+    if (!el) return;
+    // items above use content-visibility (estimated heights) → re-aim once they've rendered
+    el.scrollIntoView({ block: 'center' });
+    requestAnimationFrame(() => requestAnimationFrame(() => el.scrollIntoView({ block: 'center' })));
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  }
+
+  $('gotoBtn').addEventListener('click', openGoto);
+  $('gotoInput').addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); e.target.select(); }
+    else if (e.key === 'Enter') { e.preventDefault(); gotoQuestion(e.target.value); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeGoto(); }
+    e.stopPropagation(); // keep card/search shortcuts out of this box
+  });
+  $('gotoInput').addEventListener('blur', closeGoto);
+
+  $('ansList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-step]');
+    if (b) stepCard(+b.dataset.step);
+  });
+  // swipe left/right on touch screens
+  let touchX = null, touchY = 0;
+  $('ansList').addEventListener('touchstart', (e) => {
+    if (ans.view !== 'card' || e.touches.length !== 1) { touchX = null; return; }
+    touchX = e.touches[0].clientX; touchY = e.touches[0].clientY;
+  }, { passive: true });
+  $('ansList').addEventListener('touchend', (e) => {
+    if (touchX === null) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchX, dy = t.clientY - touchY;
+    touchX = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) stepCard(dx < 0 ? 1 : -1);
+  }, { passive: true });
 
   const visible = (id) => !$(id).classList.contains('hidden');
 
@@ -978,6 +1099,7 @@
     $('answersBtn').classList.toggle('hidden', id === 'quiz');
     $('answersBtn').classList.toggle('active', id === 'answers');
     if (id !== 'answers') {
+      closeGoto();
       $('toTop').classList.add('hidden');
       if (location.hash === ANS_HASH) { history.replaceState(null, '', location.pathname + location.search); ansPushed = false; }
     }
@@ -996,13 +1118,26 @@
       if (e.key === 'Escape') closeData();
       return;
     }
+    // Ctrl/⌘+K: go to question — from the answer bank, or home/result (never mid-quiz)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+      if (S && !S.done && visible('quiz')) return;
+      e.preventDefault();
+      openGoto();
+      return;
+    }
     if (visible('answers')) {
       const box = $('ansSearch');
       if (e.target === box && e.key === 'Escape') {
         e.preventDefault();
         if (box.value) { box.value = ''; ansQuery = ''; renderAnswers(); } else box.blur();
+      } else if (e.target === box && e.key === 'Enter' && ans.view === 'card') {
+        e.preventDefault(); box.blur(); // hand the keys back to card navigation
       } else if (e.key === '/' && e.target.tagName !== 'INPUT' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault(); box.focus(); box.select();
+      } else if (ans.view === 'card' && e.target.tagName !== 'INPUT' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        const k = e.key.toLowerCase();
+        const d = { arrowleft: -1, arrowup: -1, a: -1, w: -1, arrowright: 1, arrowdown: 1, d: 1, s: 1 }[k];
+        if (d) { e.preventDefault(); stepCard(d); }
       }
       return;
     }
