@@ -382,6 +382,9 @@ kbd { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size:
 .ans-card .rv-opts { gap: 6px; font-size: 15px; }
 .ans-card .rv-opt { padding: 9px 12px; border-radius: 8px; }
 .ans-card .rv-opt b { width: 22px; }
+.card-mode { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.ans-key.concealed { background: var(--surface-2); color: var(--muted); border-color: var(--border); }
+.ans-card.waiting { cursor: pointer; }
 .ans-cardview .kbd-hint { margin-top: 2px; text-align: center; }
 /* go to question (Ctrl+K) */
 .ans-row-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

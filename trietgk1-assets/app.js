@@ -833,10 +833,13 @@
   if (!BANKS[ans.bank]) ans.bank = 'p1';
   if (ans.view !== 'compact' && ans.view !== 'card') ans.view = 'full';
   if (!ans.pos || typeof ans.pos !== 'object') ans.pos = {};
+  ans.cardHide = ans.cardHide === true; // card mode: false = answer shown at once, true = press again to reveal
   let ansQuery = '';
   let ansHits = [];   // current filtered keys (card view walks through these)
   let ansHq = '';     // folded query to highlight
   let cardIdx = 0;
+  let cardShown = true;          // is the current card's answer visible?
+  const cardSeen = new Set();    // keys revealed this session (going forward to them again needs no extra press)
   let ansReturn = 'home';
   let ansPushed = false;
 
@@ -922,29 +925,40 @@
       cardIdx = i >= 0 ? i : 0;
       $('ansList').innerHTML = `
       <div class="ans-cardview">
+        <div class="card-mode">
+          <span class="muted small">Đáp án:</span>
+          <div class="chips small" id="cardMode">
+            <button data-hide="0">Hiện ngay</button>
+            <button data-hide="1">Ấn để hiện</button>
+          </div>
+        </div>
         <div class="card-nav">
           <button class="btn btn-ghost" data-step="-1">← Trước</button>
           <span class="card-pos" id="cardPos"></span>
-          <button class="btn btn-ghost" data-step="1">Sau →</button>
+          <button class="btn btn-ghost" data-step="1" id="cardNext">Sau →</button>
         </div>
         <div id="cardSlot"></div>
-        <p class="kbd-hint">Phím tắt: <kbd>←</kbd>/<kbd>A</kbd>, <kbd>↑</kbd>/<kbd>W</kbd> câu trước · <kbd>→</kbd>/<kbd>D</kbd>, <kbd>↓</kbd>/<kbd>S</kbd> câu sau · <kbd>Ctrl</kbd>+<kbd>K</kbd> đi tới câu · <kbd>/</kbd> tìm</p>
+        <p class="kbd-hint" id="cardHint"></p>
       </div>`;
-      renderCard();
+      setActiveChip('cardMode', 'hide', ans.cardHide ? '1' : '0');
+      arriveCard(false);
       return;
     }
     $('ansList').innerHTML = hits.map((k) => ansItemHtml(k, hq, ans.view === 'compact')).join('');
   }
 
-  function ansItemHtml(k, hq, compact, extraCls) {
+  function ansItemHtml(k, hq, compact, extraCls, hideKey) {
     const q = ALL[k];
     const showBank = ans.bank === 'all';
     const opts = compact
       ? `<div class="rv-opt correct"><b>${LETTERS[q.a]}.</b><span>${hl(q.o[q.a], hq)}</span></div>`
-      : q.o.map((o, i) => `<div class="rv-opt ${i === q.a ? 'correct' : ''}"><b>${LETTERS[i]}.</b><span>${hl(o, hq)}</span></div>`).join('');
+      : q.o.map((o, i) => `<div class="rv-opt ${i === q.a && !hideKey ? 'correct' : ''}"><b>${LETTERS[i]}.</b><span>${hl(o, hq)}</span></div>`).join('');
+    const key = hideKey
+      ? '<span class="ans-key concealed">Đáp án ?</span>'
+      : `<span class="ans-key">Đáp án ${LETTERS[q.a]}</span>`;
     return `
       <div class="rv ans-item${extraCls ? ' ' + extraCls : ''}" data-k="${esc(k)}">
-        <div class="rv-top"><span class="ans-num">Câu ${q.n}</span>${showBank ? `<span class="muted">${esc(q.bankName)}</span>` : ''}<span class="ans-key">Đáp án ${LETTERS[q.a]}</span>${wrongSet.has(k) ? '<span class="ans-flag">Từng làm sai</span>' : ''}</div>
+        <div class="rv-top"><span class="ans-num">Câu ${q.n}</span>${showBank ? `<span class="muted">${esc(q.bankName)}</span>` : ''}${key}${wrongSet.has(k) ? '<span class="ans-flag">Từng làm sai</span>' : ''}</div>
         <p class="rv-q">${hl(q.q, hq)}</p>
         <div class="rv-opts">${opts}</div>
       </div>`;
@@ -954,18 +968,39 @@
     const slot = $('cardSlot');
     if (!slot || !ansHits.length) return;
     const k = ansHits[cardIdx];
-    slot.innerHTML = ansItemHtml(k, ansHq, false, 'ans-card');
+    if (cardShown) cardSeen.add(k);
+    const waiting = !cardShown;
+    slot.innerHTML = ansItemHtml(k, ansHq, false, 'ans-card' + (waiting ? ' waiting' : ''), waiting);
     $('cardPos').textContent = `${cardIdx + 1} / ${ansHits.length}`;
+    const last = cardIdx === ansHits.length - 1;
+    const nextBtn = $('cardNext');
     $('ansList').querySelector('[data-step="-1"]').disabled = cardIdx === 0;
-    $('ansList').querySelector('[data-step="1"]').disabled = cardIdx === ansHits.length - 1;
+    nextBtn.disabled = last && !waiting;
+    nextBtn.textContent = waiting ? 'Hiện đáp án' : 'Sau →';
+    nextBtn.classList.toggle('btn-primary', waiting);
+    nextBtn.classList.toggle('btn-ghost', !waiting);
+    $('cardHint').innerHTML = 'Phím tắt: <kbd>←</kbd>/<kbd>A</kbd>, <kbd>↑</kbd>/<kbd>W</kbd> câu trước · '
+      + (ans.cardHide
+        ? '<kbd>→</kbd>/<kbd>D</kbd>, <kbd>↓</kbd>/<kbd>S</kbd>, <kbd>Space</kbd> hiện đáp án rồi sang câu sau'
+        : '<kbd>→</kbd>/<kbd>D</kbd>, <kbd>↓</kbd>/<kbd>S</kbd> câu sau')
+      + ' · <kbd>Ctrl</kbd>+<kbd>K</kbd> đi tới câu · <kbd>/</kbd> tìm';
     ans.pos[ans.bank] = k; store.set(ANS_KEY, ans);
   }
 
+  // Land on cardIdx. back=true always shows the answer; otherwise hide it in "Ấn để hiện" mode
+  // unless the card was already revealed earlier this session.
+  function arriveCard(back) {
+    const k = ansHits[cardIdx];
+    cardShown = !ans.cardHide || back || cardSeen.has(k);
+    renderCard();
+  }
+
   function stepCard(d) {
+    if (d > 0 && !cardShown) { cardShown = true; renderCard(); return; } // first press: reveal
     const i = Math.max(0, Math.min(ansHits.length - 1, cardIdx + d));
     if (i === cardIdx) return;
     cardIdx = i;
-    renderCard();
+    arriveCard(d < 0);
     const nav = $('ansList').querySelector('.card-nav');
     if (nav && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ block: 'start' });
   }
@@ -1003,7 +1038,7 @@
     }
     if (ans.view === 'card') {
       cardIdx = ansHits.indexOf(k);
-      renderCard();
+      arriveCard(false);
       const nav = $('ansList').querySelector('.card-nav');
       if (nav && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ block: 'start' });
       return;
@@ -1027,7 +1062,16 @@
 
   $('ansList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-step]');
-    if (b) stepCard(+b.dataset.step);
+    if (b) { stepCard(+b.dataset.step); return; }
+    const m = e.target.closest('#cardMode button');
+    if (m) {
+      ans.cardHide = m.dataset.hide === '1'; store.set(ANS_KEY, ans);
+      setActiveChip('cardMode', 'hide', m.dataset.hide);
+      cardSeen.clear();
+      arriveCard(false);
+      return;
+    }
+    if (!cardShown && e.target.closest('.ans-card')) { cardShown = true; renderCard(); } // tap the card to reveal
   });
   // swipe left/right on touch screens
   let touchX = null, touchY = 0;
@@ -1136,7 +1180,9 @@
         e.preventDefault(); box.focus(); box.select();
       } else if (ans.view === 'card' && e.target.tagName !== 'INPUT' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         const k = e.key.toLowerCase();
-        const d = { arrowleft: -1, arrowup: -1, a: -1, w: -1, arrowright: 1, arrowdown: 1, d: 1, s: 1 }[k];
+        // Space only when nothing is focused, so it doesn't double up with a focused button's own click
+        const d = k === ' ' && e.target === document.body ? 1
+          : { arrowleft: -1, arrowup: -1, a: -1, w: -1, arrowright: 1, arrowdown: 1, d: 1, s: 1 }[k];
         if (d) { e.preventDefault(); stepCard(d); }
       }
       return;
