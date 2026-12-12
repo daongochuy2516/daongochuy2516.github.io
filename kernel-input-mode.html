@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kernel Input Mode — cách hoạt động</title>
+<meta name="claude:search" content="Trang giải thích kỹ thuật bằng tiếng Việt về Kernel Input Mode: chế độ đưa chuột và bàn phím vào máy ảo qua thiết bị PS/2 do QEMU giả lập thay vì SendInput. Có sơ đồ đường đi của input trước và sau, bảng định tuyến, giao thức bật tắt, vòng đời, đánh đổi và trạng thái. Giao diện văn bản sạch, có chế độ sáng và tối. Còn gọi là tài liệu thiết kế hoặc ghi chú kỹ thuật.">
+
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1c2024; --muted: #5d6670; --line: #dfe3e8;
+    --soft: #f5f7f9; --accent: #1f6feb; --good: #1a7f4b; --warn: #a15c00; --bad: #b42318;
+    --good-bg: #e8f6ee; --warn-bg: #fff4e0; --bad-bg: #fdecea; --accent-bg: #e8f0fe;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171a; --fg: #e6e9ec; --muted: #9aa4ae; --line: #2a3036;
+      --soft: #1b1f23; --accent: #6ea8ff; --good: #5fd08f; --warn: #f0b04c; --bad: #ff8a80;
+      --good-bg: #16281e; --warn-bg: #2b2212; --bad-bg: #2d1917; --accent-bg: #172338;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 28px; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 21px; margin: 44px 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 22px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code {
+    font: 0.88em ui-monospace, "Cascadia Code", Consolas, monospace;
+    background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px;
+  }
+  pre {
+    background: var(--soft); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 14px; overflow-x: auto; font: 13.5px/1.5 ui-monospace, Consolas, monospace;
+  }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; background: var(--soft); }
+  .tldr {
+    background: var(--accent-bg); border-left: 4px solid var(--accent);
+    border-radius: 6px; padding: 12px 16px; margin: 16px 0;
+  }
+  .note { border-radius: 6px; padding: 10px 14px; margin: 14px 0; }
+  .note.good { background: var(--good-bg); border-left: 4px solid var(--good); }
+  .note.warn { background: var(--warn-bg); border-left: 4px solid var(--warn); }
+  .note.bad  { background: var(--bad-bg);  border-left: 4px solid var(--bad); }
+  .flow { margin: 14px 0 6px; }
+  .flow-title { font-weight: 600; margin: 18px 0 6px; }
+  .chain { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
+  .box {
+    flex: 1 1 130px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft);
+    padding: 8px 10px; font-size: 14px; line-height: 1.4;
+  }
+  .box small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .box.hl { border-color: var(--accent); background: var(--accent-bg); }
+  .box.old { border-color: var(--bad); background: var(--bad-bg); }
+  .box.ok { border-color: var(--good); background: var(--good-bg); }
+  .arrow { align-self: center; color: var(--muted); font-size: 18px; }
+  .pill { display: inline-block; font-size: 12.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; }
+  .pill.done { background: var(--good-bg); color: var(--good); }
+  .pill.todo { background: var(--warn-bg); color: var(--warn); }
+  .pill.no { background: var(--bad-bg); color: var(--bad); }
+  ul { padding-left: 22px; margin: 8px 0; }
+  li { margin: 4px 0; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Kernel Input Mode</h1>
+<p class="sub">Chuột và bàn phím đi vào Cloud PC như thiết bị thật, để FiveM chịu nhận input. Tài liệu giải thích cách hoạt động, dành cho người trong team.</p>
+
+<div class="tldr">
+  <strong>Tóm tắt một đoạn.</strong>
+  Bình thường, chuột và phím của người chơi vào Windows qua <code>SendInput</code> do <code>daemon.exe</code> gọi trong máy ảo, và Windows đánh dấu mọi sự kiện đó là "injected". Khi FiveM đang chạy, nó chặn input injected <strong>trên toàn bộ máy</strong>, nên người chơi không thao tác được gì trên Cloud PC, kể cả ngoài game, nếu không bật Kernel Input Mode. Kernel Input Mode đổi đường đi: <strong>proxy trên host</strong> bơm chuột và phím vào <strong>chuột/bàn phím PS/2 mà QEMU giả lập</strong>, Windows nhận qua driver kernel như từ phần cứng thật, và không còn gì đi qua <code>SendInput</code>. Đây là tuỳ chọn do người chơi tự bật, mặc định tắt.
+</div>
+
+<h2>1. Vì sao cần</h2>
+<p>Từ một bản cập nhật gần đây, FiveM chặn input injected ngay từ lúc khởi động, trên mọi server. Việc chặn này áp dụng cho <strong>cả máy</strong>, không chỉ cửa sổ game: khi FiveM đang chạy, Windows không nhận chuột và phím injected ở bất kỳ đâu (desktop, launcher, trình duyệt, Discord...). Cloud PC của mình gửi toàn bộ chuột và phím bằng <code>SendInput</code>, nên nếu không bật Kernel Input Mode thì người chơi không điều khiển được gì trên máy trong lúc FiveM chạy. FiveM là một trong những lý do chính khiến người ta thuê Cloud PC của Thinkmay.</p>
+<div class="note bad">
+  <strong>Hệ quả quan trọng:</strong> trong lúc FiveM chạy, chế độ này không phải "tuỳ chọn tiện lợi" mà là điều kiện để dùng được máy. Nếu tắt chế độ khi game vẫn đang chạy, chuột và phím sẽ ngừng hoạt động trên toàn máy, cho tới khi bật lại hoặc thoát game.
+</div>
+
+<h2>2. Đường đi của input: trước và sau</h2>
+
+<div class="flow">
+  <div class="flow-title">Chế độ tắt (như hiện nay)</div>
+  <div class="chain">
+    <div class="box">Client<small>web / desktop / mobile</small></div><div class="arrow">→</div>
+    <div class="box">Proxy trên host<small>gộp và lọc input</small></div><div class="arrow">→</div>
+    <div class="box">daemon.exe<small>trong máy ảo</small></div><div class="arrow">→</div>
+    <div class="box old"><code>SendInput</code><small>Windows đánh dấu "injected"</small></div>
+  </div>
+
+  <div class="flow-title">Chế độ bật</div>
+  <div class="chain">
+    <div class="box">Client</div><div class="arrow">→</div>
+    <div class="box hl">Proxy trên host<small>quyết định đường đi</small></div><div class="arrow">→</div>
+    <div class="box hl">Socket QMP riêng cho input<small>lệnh <code>input-send-event</code></small></div><div class="arrow">→</div>
+    <div class="box hl">QEMU<small>chuột + bàn phím PS/2 giả lập</small></div><div class="arrow">→</div>
+    <div class="box ok">Driver kernel của Windows<small>như thiết bị vật lý</small></div>
+  </div>
+</div>
+<p><code>daemon.exe</code> trong máy ảo <strong>không đổi</strong>. Chỉ có proxy quyết định chuyển hướng, nên một sự kiện không bao giờ bị gửi hai lần.</p>
+
+<h2>3. Các thành phần</h2>
+
+<h3>Socket QMP riêng cho input</h3>
+<p>Mỗi máy ảo có màn hình mới nhận thêm một socket QMP thứ hai, chỉ dành cho input, chỉ host truy cập được (không công bố, không chuyển tiếp ra ngoài):</p>
+<pre>-qmp unix:&lt;TempFolder&gt;/qmp-input,server,nowait</pre>
+<p>Socket này tách khỏi monitor quản lý vòng đời máy ảo, nên input không bao giờ làm kẹt các lệnh start/stop. Máy ảo không có màn hình thì không có socket này. Socket là tuỳ chọn: thiếu hoặc không trả lời thì máy ảo chỉ đơn giản không cung cấp chế độ, và không có lần deploy hay attach nào bị lỗi vì nó.</p>
+
+<h3>Chuột PS/2 được đặt lên đầu</h3>
+<p>QEMU chọn thiết bị theo loại sự kiện: di chuyển tương đối (<code>rel</code>) vào chuột PS/2, phím vào bàn phím PS/2, nhưng click và lăn chuột (<code>btn</code>) vào "con trỏ đứng đầu danh sách", mặc định là <code>usb-tablet</code>. Vì vậy khi bật chế độ, proxy gọi <code>mouse_set</code> để đưa chuột PS/2 lên đầu; khi tắt thì khôi phục như cũ. Nhờ đó di chuyển, click và lăn chuột đều đi qua chuột PS/2.</p>
+
+<h3>Bảng định tuyến trong proxy</h3>
+<table>
+  <tr><th>Loại input</th><th>Chế độ bật</th><th>Chế độ tắt</th></tr>
+  <tr><td>Di chuyển chuột (<code>mmr</code>, <code>mmc</code>)</td><td>Chuột PS/2, <code>rel</code> x/y</td><td>Máy ảo (<code>SendInput</code>)</td></tr>
+  <tr><td>Click (<code>md</code>, <code>mu</code>)</td><td>Chuột PS/2: trái, giữa, phải, X1, X2</td><td>Máy ảo</td></tr>
+  <tr><td>Lăn chuột (<code>mw</code>)</td><td>Chuột PS/2, một nấc mỗi lệnh</td><td>Máy ảo</td></tr>
+  <tr><td>Phím (<code>kd</code>, <code>ku</code>, <code>kds</code>, <code>kus</code>)</td><td>Bàn phím PS/2, qua bảng đổi VK sang <code>qcode</code></td><td>Máy ảo</td></tr>
+  <tr><td>Nhả hết (<code>kr</code>)</td><td>Nhả mọi phím và nút mà sink đang giữ</td><td>Máy ảo</td></tr>
+  <tr><td>Chuột tuyệt đối, chữ Unicode, cảm ứng (<code>mma</code>, <code>ut</code>, <code>td</code>, <code>tm</code>, <code>tu</code>)</td><td><strong>Bỏ</strong> (có đếm)</td><td>Máy ảo</td></tr>
+  <tr><td>Gamepad, clipboard, USB, ping</td><td>Máy ảo (không đổi)</td><td>Máy ảo</td></tr>
+</table>
+<p>Khi chế độ bật, không có input nào của người chơi đi qua <code>SendInput</code>. Bàn phím chỉ nhận phím có trong bảng đổi VK; phím nào không có trong bảng thì bị bỏ.</p>
+
+<h2>4. Bật và tắt: giao thức</h2>
+<ul>
+  <li><strong><code>hcaps</code> bit 32 (<code>kernel</code>):</strong> proxy bật bit này khi máy ảo có input monitor và proxy đã kết nối được. Client chỉ cho bật chế độ khi thấy bit này, nếu không thì hiện tuỳ chọn ở dạng không khả dụng.</li>
+  <li><strong>Opcode 32 <code>kim</code>, hai chiều:</strong> bản ghi 16 byte <code>u32 32, u32 state, u32 reason, u32 0</code>. Client gửi <code>state</code> = 1 để xin bật, 0 để tắt. Proxy trả trạng thái đang hiệu lực cho <strong>mọi</strong> viewer của máy ảo, kèm lý do nếu tự tắt.</li>
+  <li><strong>Lý do khi proxy tự tắt:</strong> 0 không có, 1 <code>unavailable</code>, 2 <code>sink_failed</code>.</li>
+  <li><code>kim</code> chỉ đi giữa client và proxy, không bao giờ tới máy ảo. Client gửi <code>kim</code> riêng một tin, và chỉ sau khi thấy bit 32, vì proxy cũ sẽ chuyển nguyên batch có opcode lạ vào máy ảo.</li>
+  <li>Viewer thứ hai vào sau vẫn thấy chế độ mà viewer đầu đã đặt, vì proxy gửi <code>kim</code> ngay sau <code>hcaps</code> khi attach.</li>
+  <li>Mỗi lần chuyển chế độ, proxy nhả trước mọi phím, nút và điểm chạm đang giữ ở đường cũ, để không có gì bị kẹt giữa hai đường.</li>
+</ul>
+
+<h2>5. Vòng đời của chế độ</h2>
+<table>
+  <tr><th>Tình huống</th><th>Kết quả</th></tr>
+  <tr><td>Người chơi bật</td><td>Hiện cảnh báo xác nhận (có ô "Don't show this again"), rồi client gửi <code>kim</code> = 1.</td></tr>
+  <tr><td>Client cuối cùng rời đi</td><td>Chế độ <strong>tự tắt</strong> (quyết định D20). Client nào vào sau thấy chuột và phím hoạt động bình thường, không bị "chuột chết". Nếu lúc đó FiveM vẫn đang chạy thì máy sẽ không nhận input injected, và người vào lại phải bật chế độ lên trước khi thao tác được.</td></tr>
+  <tr><td>Còn nhiều viewer, một người rời</td><td>Chế độ vẫn bật cho người còn lại.</td></tr>
+  <tr><td>Vào lại (reconnect)</td><td>Chế độ tắt sau khi attach, con trỏ tự do. Người chơi bật lại nếu muốn. Nếu FiveM còn chạy, bắt buộc phải bật lại thì mới điều khiển được máy.</td></tr>
+  <tr><td>Proxy khởi động lại (mỗi lần release proxy)</td><td>Chế độ tắt sau khi attach. Lần kết nối đầu tới socket input nhả mọi phím và nút QEMU có thể đang giữ.</td></tr>
+  <tr><td>Gửi qua socket bị lỗi, treo, hoặc sink panic</td><td>Nhả phím đang giữ nếu QEMU còn trả lời, tắt chế độ với lý do <code>sink_failed</code>, input quay về <code>SendInput</code>, client báo lý do.</td></tr>
+  <tr><td>Client không biết chế độ này (bản cũ)</td><td>Không bao giờ gửi <code>kim</code> nên chế độ luôn tắt. Nếu vào cùng lúc khi chế độ đang bật, nó giữ được phím và click nhưng mất chuột tuyệt đối, chạm và gõ chữ.</td></tr>
+  <tr><td>Máy ảo chạy từ trước bản proxy mới, máy ảo "adopt", máy đối tác (vendor)</td><td>Không có bit 32, tuỳ chọn hiện ở dạng không khả dụng.</td></tr>
+  <tr><td>Client mất kết nối</td><td>Cơ chế dead-man và <code>kr</code> nhả phím qua sink, như hiện nay qua máy ảo.</td></tr>
+</table>
+
+<h2>6. Người chơi phải đánh đổi gì khi bật</h2>
+<div class="note warn">
+  <ul>
+    <li><strong>Chỉ chuột tương đối.</strong> Chuột chỉ dùng được khi đã khoá chuột; con trỏ trên màn hình là con trỏ Windows vẽ vào video. Khi nhả chuột (giữ Esc, Console mode) thì chuột không làm gì trong máy ảo, và nhấp một lần để khoá lại.</li>
+    <li><strong>Chỉ phím thường.</strong> Chữ do bộ gõ trên máy người chơi tạo ra (Unikey, EVKey, bàn phím điện thoại) bị bỏ, nên không gõ tiếng Việt từ phía người chơi được. Bộ gõ cài <em>trong</em> Cloud PC (ví dụ EVKey) thì vẫn gõ được.</li>
+    <li><strong>Hybrid mouse và Touchscreen mode không dùng được</strong> và bị ẩn; chúng quay lại khi chế độ tắt. Nút điều khiển trên màn hình (gửi phím và chuột tương đối) vẫn dùng bình thường.</li>
+    <li><strong>Cuộn mịn thành từng nấc.</strong> Một bản ghi cuộn tối đa 20 nấc, và giá trị cuộn bằng 0 nghĩa là không cuộn.</li>
+    <li><strong>Nút X1, X2 của chuột</strong> có thể không hoạt động nếu Windows chỉ thương lượng được giao thức chuột có bánh xe trên PS/2.</li>
+  </ul>
+</div>
+<div class="note bad">
+  <strong>Với FiveM, những đánh đổi này áp dụng cho cả máy, không chỉ trong game.</strong> Vì FiveM chặn input injected trên toàn máy, người chơi phải để chế độ bật suốt lúc game chạy, kể cả khi họ thoát ra desktop, mở launcher hay Discord. Nghĩa là trong lúc đó vẫn chỉ có chuột tương đối và phím thường. Bộ gõ cài trong Cloud PC là cách duy nhất để gõ tiếng Việt, và người chơi không thể "tạm tắt chế độ để gõ" khi game còn đang chạy.
+</div>
+<p>Tuỳ chọn nằm ở menu stream, tab Stream, ngay dưới Lock mouse. Trên máy không chạy được chế độ này, dòng đó vẫn hiện nhưng bị tắt, kèm một dòng nói lý do.</p>
+
+<h2>7. Nguyên tắc thiết kế</h2>
+<div class="note good">
+  <strong>Game chỉ được thấy chuột và bàn phím thường.</strong> Khi bật chế độ, di chuyển, click và lăn chuột đều đi qua chuột PS/2 (nhờ <code>mouse_set</code>), phím qua bàn phím PS/2. <code>usb-tablet</code> vẫn là thiết bị có sẵn trong máy ảo ở cả hai chế độ, nhưng không nhận sự kiện nào khi chế độ bật. Vì vậy mình <strong>không</strong> dùng tablet để làm chuột tuyệt đối, dù về kỹ thuật làm được.
+</div>
+<p>Cho nên không có đường khắc phục nào cho "chuột chỉ tương đối" khi FiveM đang chạy: tắt chế độ lúc đó sẽ làm cả máy mất chuột và phím. Chỉ khi đã thoát hẳn FiveM thì người chơi mới tắt chế độ để dùng lại Hybrid mouse, Touchscreen mode và bộ gõ trên máy của họ. Tiếng Việt trong lúc chơi thì dùng bộ gõ cài trong Cloud PC.</p>
+
+<h2>8. Trạng thái (2026-12-12)</h2>
+<table>
+  <tr><th>Phần</th><th>Trạng thái</th></tr>
+  <tr><td>Proxy: input monitor, sink PS/2, bắt tay <code>kim</code> (thinkremote-rtchub#126)</td><td><span class="pill done">Đã merge 2026-12-11</span> và ghim cho release bởi thinkmay#442. Bench trên macro9 đạt, FiveM chơi được từ web client.</td></tr>
+  <tr><td>Web client: tuỳ chọn, cảnh báo, luật chế độ (landing-page-v2#171)</td><td><span class="pill done">Đã merge 2026-12-11</span>. Kiểm tra iPhone và Android ở chế độ ngang, và EVKey trong Cloud PC.</td></tr>
+  <tr><td>Client desktop, app mobile</td><td><span class="pill todo">Chưa làm</span>; web làm trước.</td></tr>
+</table>
+
+<h3>Còn phải kiểm tra</h3>
+<ul>
+  <li>Hàng nút của hộp cảnh báo (có ô "Don't show this again") trên iPhone thật ở chế độ ngang.</li>
+  <li>iPad hoặc tablet Android có chuột: việc khoá chuột có ăn không.</li>
+  <li>Giữ ngón tay ở Touchscreen mode trong lúc viewer khác bật chế độ: guest không được kẹt điểm chạm.</li>
+  <li>Cho người review phần proxy: <code>shaperMu</code> có nhả ở mọi đường đi không, và một phím nhấn rồi nhả trong cửa sổ lúc bật chế độ có thể còn kẹt trong guest.</li>
+</ul>
+
+<h3>Bản review 2026-12-10 đã sửa</h3>
+<ul>
+  <li>Bản ghi cuộn chuột không giới hạn có thể làm proxy hết bộ nhớ và rớt mọi stream trên node. Nay mỗi bản ghi tối đa 20 nấc.</li>
+  <li>Chế độ từng còn bật sau khi viewer cuối rời đi, để lại con trỏ chết cho client vào sau. Nay chế độ tắt khi viewer cuối rời.</li>
+  <li>Cuộn ngang từ client desktop từng bị hiểu thành 20 nấc xuống. Nay giá trị 0 nghĩa là không cuộn.</li>
+  <li>Gửi lỗi từng để phím kẹt trên PS/2. Nay phím được nhả và chuột được trả lại trước khi tắt chế độ.</li>
+  <li>Hàng đợi chuyển giao đầy từng làm mất sự kiện nhả phím và nút. Nay sự kiện nhả được giữ và thử lại.</li>
+</ul>
+
+<footer>
+  Issue: thinkonmay/thinkmay#441 · Spec, review, checklist: <code>docs/projects/host-hid-input</code> · Cập nhật 2026-12-12.
+</footer>
+
+</main>
+</body>
+</html>
