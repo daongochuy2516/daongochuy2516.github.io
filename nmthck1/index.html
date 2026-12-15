@@ -20,7 +20,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #bar .sp{flex:1 1 0}
 #bar .sep{width:1px;height:22px;background:var(--line);margin:0 5px;flex:none}
 .b{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:34px;height:34px;padding:0 7px;border:0;border-radius:6px;background:none;cursor:pointer;flex:none}
-.b:hover{background:var(--bar2)}
+@media(hover:hover){.b:hover{background:var(--bar2)}}
 .b[aria-pressed=true],.b[aria-expanded=true]{background:var(--acbg);color:var(--ac)}
 .b:disabled{opacity:.35;cursor:default}
 #tt{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 250px;margin-left:4px}
@@ -32,7 +32,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #more{display:none}
 .menu{position:absolute;right:8px;top:46px;background:var(--bar);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:6px;min-width:250px;z-index:40}
 .menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:5px;cursor:pointer}
-.menu button:hover{background:var(--bar2)}
+@media(hover:hover){.menu button:hover{background:var(--bar2)}}
 .menu hr{border:0;border-top:1px solid var(--line);margin:5px 0}
 
 /* tìm kiếm */
@@ -49,7 +49,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #tabs button[aria-selected=true]{background:var(--acbg);color:var(--ac);font-weight:600}
 .pane{flex:1;overflow:hidden auto;padding:8px;overscroll-behavior:contain}
 .o{display:block;width:100%;text-align:left;border:0;background:none;border-radius:5px;padding:6px 8px;cursor:pointer;line-height:1.35}
-.o:hover{background:var(--bar2)}
+@media(hover:hover){.o:hover{background:var(--bar2)}}
 .o.l1{font-weight:700;margin-top:8px}.o.l2{padding-left:18px}.o.l3{padding-left:34px;font-size:13px;color:var(--mut)}
 .o.on{background:var(--acbg);color:var(--ac)}
 #pT{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px 8px;align-content:start;justify-items:center}
@@ -137,6 +137,16 @@ dialog .b{background:var(--acbg);color:var(--ac);margin-top:12px;padding:0 16px}
  .reader .two{grid-template-columns:1fr}
  .reader .khung{display:block;overflow-x:auto}.reader .khung tbody{display:table;min-width:520px}
 }
+/* chạm như app: bỏ khung nháy của trình duyệt, nhấn vào thì nền đậm lên và hơi lún */
+html{-webkit-tap-highlight-color:transparent}
+#view,#view:focus-visible,html[data-touch] :focus-visible{outline:none}
+html[data-touch] input:focus{border-color:var(--ac)}
+button,select,a,label,#scrim{touch-action:manipulation}
+#bar,#side,#pop,#dlg button,#find button,#find label{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#bar input{-webkit-user-select:text;user-select:text}
+.b:active,.o:active,.menu button:active{background:var(--acbg);transition-duration:0s}
+.th:active,.o:active,.menu button:active,#tabs button:active{scale:.96}
+.page a:active{opacity:.55}
 /* hiệu ứng trượt */
 #scrim{position:absolute;inset:0;background:rgba(0,0,0,.42);z-index:19}
 #side.out,.sliding #side{position:absolute;inset:0 auto 0 0}
@@ -1485,6 +1495,10 @@ $('#zs').onchange=e=>{const v=e.target.value;S.zoom=isNaN(v)?v:+v;layout(1)};
 $('#pg').onchange=e=>{go(parseInt(e.target.value));e.target.blur()};$('#pg').onfocus=e=>e.target.select();$('#pg').onkeydown=e=>{if(e.key==='Enter'){go(parseInt(e.target.value));e.target.blur();view.focus()}};
 view.addEventListener('scroll',()=>{if(!track.r)track.r=requestAnimationFrame(()=>{track.r=0;track()});$('#pop').hidden=true},{passive:true});
 view.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();zoomBy(e.deltaY<0?1.1:1/1.1)}},{passive:false});
+/* biết đang chạm tay hay dùng bàn phím, để chỉ hiện viền focus cho người dùng phím */
+addEventListener('pointerdown',e=>{document.documentElement.toggleAttribute('data-touch',e.pointerType==='touch')},true);
+addEventListener('keydown',e=>{if(e.key==='Tab')document.documentElement.removeAttribute('data-touch')},true);
+document.addEventListener('touchstart',()=>{},{passive:true}); /* iPhone cần dòng này mới nhận :active */
 document.addEventListener('keydown',e=>{const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
  if(c&&k==='p'){e.preventDefault();toast('Không được phép in tài liệu này');return}
  if(c&&k==='f'){e.preventDefault();act.find();return}if(c&&(k==='='||k==='+')){e.preventDefault();act.in();return}if(c&&k==='-'){e.preventDefault();act.out();return}if(c&&k==='0'){e.preventDefault();S.zoom='auto';layout(1);return}
