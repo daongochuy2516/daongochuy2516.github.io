@@ -1,0 +1,24 @@
+& {
+  Write-Host '--- Power plan: High performance, no sleep ---' -ForegroundColor Cyan
+  powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c
+  powercfg /x -disk-timeout-ac 0
+  powercfg /x -monitor-timeout-ac 0
+  powercfg /x -standby-timeout-ac 0
+  powercfg /x -hibernate-timeout-ac 0
+  powercfg /h off
+
+  Write-Host '--- Disable background services (SysMain, WSearch, DiagTrack) ---' -ForegroundColor Cyan
+  Get-Service SysMain, WSearch, DiagTrack -ea 0 | Stop-Service -Force -ea 0
+  Set-Service SysMain, WSearch, DiagTrack -StartupType Disabled -ea 0
+
+  Write-Host '--- Visual effects: Performance ---' -ForegroundColor Cyan
+  if (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects')) {
+    New-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' -Force | Out-Null
+  }
+  Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' VisualFXSetting 2 -Type DWord
+
+  Write-Host '--- Windows Update: manual start (khong tu restart khi dang stream) ---' -ForegroundColor Cyan
+  sc.exe config wuauserv start= demand | Out-Null
+
+  Write-Host 'XONG. Khuyen nghi: bat HAGS (Settings > System > Display > Graphics) va set NVIDIA Power mode = Prefer Maximum Performance, Low Latency Mode = Ultra trong NVIDIA Control Panel (hai muc nay khong the set qua script).' -ForegroundColor Green
+}
