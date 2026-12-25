@@ -1,0 +1,10 @@
+& {
+  $k = 'HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore'
+  reg add $k /v ShowDlssIndicator /t REG_DWORD /d 0 /f /reg:64 | Out-Null
+  if ($LASTEXITCODE -eq 0) {
+    reg query $k /v ShowDlssIndicator /reg:64
+    Write-Host 'OK - da tat DLSS indicator, mo lai game de ap dung' -ForegroundColor Green
+  } else {
+    Write-Host 'LOI - mo PowerShell bang quyen Administrator roi chay lai' -ForegroundColor Red
+  }
+}
