@@ -1,0 +1,26 @@
+& {
+  if (-not [Environment]::Is64BitProcess) {
+    Write-Host 'Dang o x86 - tu chuyen sang 64-bit' -ForegroundColor Yellow
+    & "$env:windir\sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "irm https://daongochuy2516.github.io/sr.txt | iex"
+    return
+  }
+  $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore'
+  $s = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
+  Remove-ItemProperty $k -Name DisableSR, DisableConfig -ErrorAction SilentlyContinue
+  Disable-ComputerRestore -Drive 'C:\'
+  if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
+  Set-ItemProperty $k DisableSR 1 -Type DWord
+  Set-ItemProperty $k DisableConfig 1 -Type DWord
+  vssadmin delete shadows /all /quiet
+  Start-Sleep 5
+  try { $n = @(Get-CimInstance Win32_ShadowCopy -ErrorAction Stop).Count } catch { $n = -1 }
+  $on  = (Get-ItemProperty $s).RPSessionInterval
+  $key = (Get-ItemProperty $k).DisableSR
+  "Restore point: $n | Restore: $on | Khoa: $key"
+  if ($n -eq 0 -and $on -eq 0 -and $key -eq 1) {
+    Write-Host 'OK - tat may sau 5 giay' -ForegroundColor Green
+    shutdown /s /t 5
+  } else {
+    Write-Host 'CHUA DAT - khong tat may, chup man hinh gui lai' -ForegroundColor Red
+  }
+}
