@@ -1,0 +1,51 @@
+& {
+  Write-Host '=== KIEM TRA VM SAU KHI CLONE TU GOLDEN IMAGE ===' -ForegroundColor Cyan
+  Write-Host '(script nay chi doc, khong sua gi)' -ForegroundColor DarkGray
+  Write-Host ''
+
+  # --- Dinh danh may: phai KHAC voi may goc neu da sysprep ---
+  Write-Host '--- Dinh danh may ---' -ForegroundColor Yellow
+  "Hostname     : $env:COMPUTERNAME"
+  "Machine SID  : $((Get-CimInstance Win32_ComputerSystemProduct).UUID)"
+  "Install date : $((Get-CimInstance Win32_OperatingSystem).InstallDate)"
+  Write-Host ''
+
+  # --- System Restore / Shadow copy: phai = 0 / da tat ---
+  Write-Host '--- System Restore / Shadow Copy ---' -ForegroundColor Yellow
+  $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore'
+  $s = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
+  try { $n = @(Get-CimInstance Win32_ShadowCopy -ErrorAction Stop).Count } catch { $n = -1 }
+  $on  = (Get-ItemProperty $s -ea 0).RPSessionInterval
+  $key = (Get-ItemProperty $k -ea 0).DisableSR
+  "Shadow copy count : $n   (muon la 0)"
+  "Restore enabled    : $on   (muon la 0)"
+  "Restore locked key : $key  (muon la 1)"
+  Write-Host ''
+
+  # --- DNS cache / log: phai rong tren may vua boot ---
+  Write-Host '--- DNS ---' -ForegroundColor Yellow
+  $dnsCount = (Get-DnsClientCache -ea 0 | Measure-Object).Count
+  "DNS cache entries : $dnsCount"
+  $dnsLog = wevtutil gli Microsoft-Windows-DNS-Client/Operational 2>$null | Select-String 'numberOfLogRecords'
+  "DNS log : $dnsLog"
+  Write-Host ''
+
+  # --- Dirty bit o dia ---
+  Write-Host '--- Disk ---' -ForegroundColor Yellow
+  fsutil dirty query C:
+  Write-Host ''
+
+  # --- Service da tat theo opt.txt ---
+  Write-Host '--- Background services ---' -ForegroundColor Yellow
+  Get-Service SysMain, WSearch, DiagTrack -ea 0 |
+    Select-Object Name, Status, StartType |
+    Format-Table -AutoSize | Out-String | Write-Host
+
+  # --- DLSS indicator ---
+  Write-Host '--- DLSS indicator ---' -ForegroundColor Yellow
+  $v = Get-ItemProperty 'HKLM:\SOFTWARE\NVIDIA Corporation\Global\NGXCore' -Name ShowDlssIndicator -ea 0
+  if ($v) { "ShowDlssIndicator = $($v.ShowDlssIndicator)  (muon la 0)" } else { 'Chua set (mac dinh NVIDIA)' }
+
+  Write-Host ''
+  Write-Host '=== HET - doi chieu cac muc tren voi gia tri mong muon ===' -ForegroundColor Green
+}
