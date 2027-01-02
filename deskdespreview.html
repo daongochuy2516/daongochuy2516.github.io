@@ -97,7 +97,7 @@ header p{font-size:19px}
 .dock .sep{width:1px;margin:10px -4px;background:#ffffff26}
 .dock.slim .o .t,.dock.tiny .t,.dock.bare .t,.dock.bare .st>:not(.dot){display:none}.dock.bare button{padding:0 6px}
 .tune{display:flex;justify-content:space-between;align-items:center;min-height:36px;padding:0 12px;font:400 16px/22px Roboto,sans-serif;color:#ffffffb8}
-.tune button{min-height:28px;align-self:flex-end;padding:0 10px;margin-inline-end:-10px;border-radius:10px;color:var(--mint);font-weight:700}
+.tune button{min-height:28px;align-self:flex-end;padding:0 10px 8px;line-height:20px;margin-inline-end:-10px;border-radius:10px;color:var(--mint);font-weight:700}
 .see .hud{text-shadow:0 0 3px #000c,0 1px 2px #000c}.see .hud svg{filter:drop-shadow(0 0 2px #000b)}.see .cta{text-shadow:none}.see small,.see .hint,.see .cap,.see .v,.see .ping,.see .sbar span,.see .scard,.see .scard .set{color:#ffffffeb}.slide input:focus-visible{outline-offset:-5px;border-radius:12px}
 .pop{display:flex;flex-direction:column;width:min(360px,calc((100% - 32px)/var(--mk)));overflow:hidden;padding:10px;transform:scale(var(--mk));transform-origin:0 100%}
 .pill{right:0;bottom:20px;width:26px;height:40px;border-radius:12px 0 0 12px;background:#ffffff1a;box-shadow:none;display:grid;place-items:center}.pill::after{content:"";position:absolute;inset:-6px 0 -6px -6px}
@@ -255,6 +255,7 @@ details[open] summary{margin-bottom:20px}
     <li><h3>Thanh ngang ở đáy</h3><p>Thay cho cột 440 px trong bản thiết kế ngày 04/12.</p></li>
     <li><h3>Mặc định nhỏ hơn, và chỉnh được cỡ</h3><p>Bản đầu chạy thật ở 1080p thì quá to, nên 100% bây giờ chỉ bằng 75% cỡ đó. Menu size nằm trong trang More, kéo từ 80% đến 200%, áp dụng lúc thả chuột. Nếu Windows đang phóng to màn hình (mục Scale) thì menu to theo.</p></li>
     <li><h3>Stats có hai kiểu, kéo đi đâu cũng được</h3><p>Top bar là một dòng, Panel là bảng đủ số. Lúc menu đang mở thì nắm vào là kéo được, mỗi kiểu nhớ chỗ riêng. Nếu để đúng chỗ thanh mở ra, stats tạm đứng phía trên, đóng menu thì về chỗ cũ.</p></li>
+    <li><h3>Có nút đưa stats về chỗ mặc định</h3><p>Kéo đi rồi thì trang Stats hiện “Moved by you” và nút Reset position. Nút này chỉ đưa kiểu đang chọn về chỗ đầu, cỡ giữ nguyên.</p></li>
     <li><h3>Stats có cỡ riêng, không theo menu</h3><p>Top bar size và Panel size nằm trong trang Stats, cũng từ 80% đến 200%, đổi ngay khi kéo.</p></li>
     <li><h3>Con trỏ cho biết chỗ nào bấm được</h3><p>Trên nút và thanh kéo là bàn tay, trên stats là mũi tên bốn chiều, đang kéo thì giữ nguyên hình đó. Lúc chơi game với menu đóng, chỉ nút ở mép và các thẻ thông báo làm đổi con trỏ.</p></li>
     <li><h3>Hai nút luôn cách nhau ít nhất 12 px</h3><p>Tính ở cỡ 100%. Trong khoảng hở, con trỏ về mũi tên và bấm vào không có gì xảy ra, nhờ vậy từng nút tách hẳn ra.</p></li>
@@ -356,7 +357,7 @@ const PAGE={
  inp:()=>['Mouse & keys',`<div role="radiogroup" aria-label="Mouse">${rd('mouse:auto','Hybrid mouse','Locks when the game hides the pointer',s.mouse==='auto')}${rd('mouse:lock','Relative mouse','Always locked. Ctrl+Alt+Shift+Z frees it',s.mouse==='lock')}${rd('mouse:free','Absolute mouse','Never locked, for the desktop and menus',s.mouse==='free')}${rd('mouse:kernel','Kernel Input Mode','For games that ignore your mouse or keys, like FiveM',s.mouse==='kernel')}</div><div class="hr"></div>${sw('alt','Console mode',s.alt,'Alt+Tab, Windows key and similar stay on this computer')}`],
  ask:()=>['Kernel Input Mode',`<div class="ask"><ul><li>The mouse stays locked to the game. Ctrl+Alt+Shift+Z frees it.</li><li>Keys arrive without accents. Use EVKey on the Cloud PC to type Vietnamese.</li><li>It turns off once everyone has left the stream.</li></ul><label><input type="checkbox" id="skip" ${s.skip?'checked':''}> Don't show this again</label><div><button class="cta alt" data-a="back">Cancel</button><button class="cta" data-a="kernel">Turn on</button></div></div>`],
  more:()=>['More',range('ms','Menu size',siz.menu)+range('op','Overlay opacity',op,'Menu, stats top bar and stats panel')+`<div class="hr"></div>`+row('say:adv','Advanced settings','','ext')+`<button class="row" data-a="say:app"><span class="l">Restart or power off<small>Opens the Thinkmay app</small></span>${ic('ext','chev')}</button>`+row('say:sup','Support','','ext')+`<div class="hr"></div>`+exp('keys','Send keys to the Cloud PC',`<div class="keys">${KEYS.map(k=>`<button data-a="say:key:${k}">${k}</button>`).join('')}</div>`)+exp('hot','Hotkeys',`<div class="cap">Ctrl+Alt+Shift and</div><div class="hot">${HOT.map(([k,t])=>`<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`)],
- stat:()=>['Stats',`<div role="radiogroup" aria-label="Stats">${rd('stat:off','Off','',s.stats==='off')}${rd('stat:bar','Top bar','One line, drag it anywhere',s.stats==='bar')}${rd('stat:panel','Panel','Every number, drag it anywhere',s.stats==='panel')}</div>${range('ss',{bar:'Top bar size',panel:'Panel size'}[s.stats]||'Size',siz[s.stats]||siz[s.last],'',s.stats==='off'?'disabled':'')}<div class="cap">Ctrl+Alt+Shift+S turns it on or off.</div>`]
+ stat:()=>['Stats',`<div role="radiogroup" aria-label="Stats">${rd('stat:off','Off','',s.stats==='off')}${rd('stat:bar','Top bar','One line, drag it anywhere',s.stats==='bar')}${rd('stat:panel','Panel','Every number, drag it anywhere',s.stats==='panel')}</div>${range('ss',{bar:'Top bar size',panel:'Panel size'}[s.stats]||'Size',siz[s.stats]||siz[s.last],'',s.stats==='off'?'disabled':'')}<div class="tune" id="where">${where()}</div><div class="cap">Ctrl+Alt+Shift+S turns it on or off.</div>`]
 };
 const sub=(x)=>{const[t,b]=PAGE[s.page]();return`<div class="top" style="padding:0">${x?'<span style="width:12px;margin-inline-end:-10px"></span>':`<button class="ib" data-a="back" aria-label="Back">${ic('back')}</button>`}<b>${t}</b>${close}</div><div class="body">${b}</div>`};
 const VIEW={
@@ -364,6 +365,7 @@ const VIEW={
  b:()=>{const it=(a,i,l,o)=>`<button data-a="${a}" aria-label="${l}" ${o} ${/^(go:more|full|go:stat|leave)$/.test(a)?'class="o"':''}>${ic(i)}<span class="t">${l}</span></button>`,e=p=>`aria-expanded="${s.page===p||s.st.includes(p)}"`;
   return`${s.page?`<div class="hud pop" id="pop">${sub(!s.st.length)}</div>`:may()?`<div class="hud pop" id="pop" style="padding:4px">${may()}</div>`:''}<div class="hud dock" id="panel"><span class="st">${status()}</span><span class="sep"></span>${it('go:pic','pic','Stream',e('pic'))}${it('go:srv','srv',srvName(),e('srv'))}${it('go:inp','mouse',MOUSE[s.mouse],e('inp'))}${it('full','full','Full screen',`role="switch" aria-checked="${s.full}"`)}${it('go:stat','stat','Stats',e('stat'))}${it('go:more','more','More',e('more'))}<span class="sep"></span>${it('leave','out','Leave','')}</div>`}
 };
+const where=()=>s.stats==='off'?'<span>Position</span>':spot[s.stats]?'<span>Moved by you</span><button data-a="home">Reset position</button>':'<span>Default position</span>';
 const room=()=>[$('screen').offsetWidth,$('screen').offsetHeight];
 const unit=p=>{const[W,H]=room();return Math.min(.75*p/100,W/440,H/440)};
 const GAP=8;
@@ -445,6 +447,7 @@ function act(a,dock){const[n,v,w]=a.split(':');
  else if(n==='mouse'){if(v==='kernel'&&s.mouse!=='kernel'&&!s.skip)go('ask');else s.mouse=v}
  else if(n==='kernel'){s.mouse='kernel';back()}
  else if(n==='stat'){s.stats=v;if(v!=='off')s.last=v}
+ else if(n==='home')spot[s.stats]=null;
  else if(n==='stats')s.stats=s.stats==='off'?s.last:'off';
  else if(n==='leave')s.left=true;
  else if(n==='rejoin'){s.left=false;s.page='';s.st=[];s.open=true}
@@ -452,7 +455,7 @@ function act(a,dock){const[n,v,w]=a.split(':');
 const focusOn=k=>{const f=[...document.querySelectorAll('#ui [data-a]')],t=f.find(x=>x.dataset.a===k)||document.querySelector('#ui [data-a=back]')||f[0];if(t)t.focus({preventScroll:true})};
 $('screen').addEventListener('click',e=>{const b=e.target.closest('[data-a]');
  if(!b){if(!e.target.closest('.hud')&&d!=='now'&&s.open&&!s.left){if(s.page){s.page='';s.st=[]}else shut();draw()}return}
- const a=b.dataset.a,p=s.page;act(a,!!b.closest('.dock'));draw(p===s.page);focusOn(a==='back'?'go:'+p:a==='reset'?'mode:'+s.mode:a==='rec'?'adw':a)});
+ const a=b.dataset.a,p=s.page;act(a,!!b.closest('.dock'));draw(p===s.page);focusOn(a==='back'?'go:'+p:a==='reset'?'mode:'+s.mode:a==='home'?'stat:'+s.stats:a==='rec'?'adw':a)});
 $('screen').addEventListener('input',e=>{const t=e.target;if(t.id==='ms')$('mso').textContent=t.value+'%';if(t.id==='ss'){siz[s.stats]=+t.value;$('sso').textContent=t.value+'%';held=true;place()}if(t.id==='op'){op=+t.value;$('opo').textContent=op+'%';fade()}if(t.id==='br'){s.br=+t.value;$('bro').textContent=s.br+' Mbps'}if(t.id==='fps'){s.fps=FPS[+t.value];$('fpso').textContent=s.fps+' fps';$('fw').hidden=s.fps<144}if(t.id==='br'||t.id==='fps'){$('tune').innerHTML=tune();}if(t.id==='skip')s.skip=t.checked});
 // Menu đổi cỡ lúc thả tay, nếu không thanh kéo sẽ chạy khỏi con trỏ.
 $('screen').addEventListener('change',e=>{const id=e.target.id;if(id==='ms')siz.menu=+e.target.value;else if(id==='ss')held=false;else return;draw(1);$(id).focus({preventScroll:true})});
@@ -460,7 +463,7 @@ let drag=null;
 $('screen').addEventListener('pointerdown',e=>{const c=e.target.closest('#stats.move');if(!c)return;const q=c.getBoundingClientRect();drag={px:e.clientX,py:e.clientY,dx:e.clientX-q.left,dy:e.clientY-q.top,c};c.setPointerCapture(e.pointerId)});
 $('screen').addEventListener('pointermove',e=>{if(!drag)return;if(!held&&Math.hypot(e.clientX-drag.px,e.clientY-drag.py)<4)return;
  held=true;const k=scale(),b=$('screen').getBoundingClientRect(),[W,H]=room(),sk=unit(siz[s.stats]),c=drag.c;
- spot[s.stats]={x:share((e.clientX-drag.dx-b.left)/k,c.offsetWidth*sk,W),y:share((e.clientY-drag.dy-b.top)/k,c.offsetHeight*sk,H)};place()});
+ spot[s.stats]={x:share((e.clientX-drag.dx-b.left)/k,c.offsetWidth*sk,W),y:share((e.clientY-drag.dy-b.top)/k,c.offsetHeight*sk,H)};place();if($('where'))$('where').innerHTML=where()});
 for(const n of['pointerup','pointercancel'])$('screen').addEventListener(n,()=>{if(drag){drag=null;held=false;place()}});
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey&&e.altKey&&e.shiftKey&&e.code==='KeyS'){e.preventDefault();if(d==='now'||s.left||e.repeat)return;act('stats');const k=document.activeElement&&document.activeElement.dataset.a;draw(1);if(k)focusOn(k);return}
@@ -487,7 +490,7 @@ const MAP=[['Ở màn đầu'],
 ['Picture mode','Mục Stream, chọn chế độ ở đầu trang','Chữ trên thanh luôn là Stream, không đổi theo chế độ.'],
 ['Server route','Mục Server, mở ra danh sách một cột','Các thông báo đang tải, đang chuyển hoặc không tải được nằm trong trang này.'],
 ['Full screen','Một công tắc, không có dòng phụ','Tên đã đủ rõ.'],
-['Connection stats','Mục Stats, mở ra để chọn Off, Top bar hoặc Panel và chỉnh cỡ. Cả hai kiểu kéo đi chỗ khác được','Thanh hôm nay nhét 9 số chữ 11 px vào một dòng, tên viết tắt như “PL”, “Dec”. Top bar còn 5 số dễ hiểu, Panel có đủ số, ping và trạng thái mạng ở trên cùng. Ping giữ cách tính hôm nay, là nửa vòng, tức chiều về. Số Present hôm nay vẫn giữ, ghi kèm mức fps đã đặt: Panel gọi là Frame rate, Top bar chỉ còn “120/120 FPS”. Panel có thêm độ phân giải đang nhận. Số này tụt khi Adaptive streaming hạ hình xuống lúc mạng yếu. Hàng Decode ghi thời gian giải mã mỗi hình và bộ giải mã đang chạy trên máy người chơi: NVIDIA, AMD, Intel, Apple, hoặc CPU khi không dùng được card.'],
+['Connection stats','Mục Stats, mở ra để chọn Off, Top bar hoặc Panel và chỉnh cỡ. Cả hai kiểu kéo đi chỗ khác được, có nút Reset position để về chỗ đầu','Thanh hôm nay nhét 9 số chữ 11 px vào một dòng, tên viết tắt như “PL”, “Dec”. Top bar còn 5 số dễ hiểu, Panel có đủ số, ping và trạng thái mạng ở trên cùng. Ping giữ cách tính hôm nay, là nửa vòng, tức chiều về. Số Present hôm nay vẫn giữ, ghi kèm mức fps đã đặt: Panel gọi là Frame rate, Top bar chỉ còn “120/120 FPS”. Panel có thêm độ phân giải đang nhận. Số này tụt khi Adaptive streaming hạ hình xuống lúc mạng yếu. Hàng Decode ghi thời gian giải mã mỗi hình và bộ giải mã đang chạy trên máy người chơi: NVIDIA, AMD, Intel, Apple, hoặc CPU khi không dùng được card.'],
 ['Leave the stream (tab Device)','Mục cuối thanh, tách riêng','Khi toàn màn hình thì không còn nút đóng cửa sổ. Thả chuột ra mới thoát, để tránh bấm nhầm.'],
 ['Chưa có','Dòng trạng thái: Stable, Unstable hoặc Reconnecting, kèm ping','Trả lời ngay “mạng có ổn không”. Unstable là khi mất từ 1% dữ liệu trong 10 giây, app đã tự phát hiện được.'],
 ['Vào trang bên trong'],
@@ -516,7 +519,7 @@ const MAP=[['Ở màn đầu'],
 $('map').innerHTML=MAP.map(r=>r.length===1?`<tr class="grp"><th colspan="3">${r[0]}</th></tr>`:`<tr><th>${r[0]}</th><td data-l="Bản mới">${r[1]}</td><td data-l="Lý do" class="soft">${r[2]}</td></tr>`).join('');
 
 const ST=[['Thiết kế và kế hoạch: xong',['Thay bản thiết kế ngày 04/12 trong project <code>desktop-remote-redesign</code>.','Có kế hoạch, danh sách kiểm thử và danh sách phát hành trong cùng thư mục.'],''],
-['Code trên desktop: xong',['Thanh đáy, các trang bên trong, thẻ May, hai kiểu stats, pin, độ trong và ba thanh cỡ.','Bốn kiểu chuột. Lỗi chọn Absolute rồi bật Full screen là bị khóa lại đã hết.','Con trỏ đổi theo chỗ bấm được, và khoảng hở giữa các nút.','415 kiểm thử của app đều qua. Các phần lớn đã được một agent không viết code soi lại, những lỗi tìm ra đã sửa.'],''],
+['Code trên desktop: xong',['Thanh đáy, các trang bên trong, thẻ May, hai kiểu stats, pin, độ trong và ba thanh cỡ.','Bốn kiểu chuột. Lỗi chọn Absolute rồi bật Full screen là bị khóa lại đã hết.','Con trỏ đổi theo chỗ bấm được, và khoảng hở giữa các nút.','416 kiểm thử của app đều qua. Các phần lớn đã được một agent không viết code soi lại, những lỗi tìm ra đã sửa.'],''],
 ['Thử bằng tay',['Mọi trang và cả hai kiểu stats trên Windows, ở cửa sổ và full screen, cỡ từ 80% đến 200%.','Bốn kiểu chuột trong game thật, lúc vào và ra full screen.','Pin khi đang dùng pin, đang sạc và đầy.','Đổi mức Scale của Windows giữa lúc stream.','Một máy Mac hoặc Linux.'],'năm mục này trong danh sách kiểm thử được đánh dấu.'],
 ['PR và phát hành',['Push, mở PR, soi lại commit cuối, chạy CI trên Windows, macOS và Linux.','Sau khi merge thì ra bản app mới, app trên máy người chơi tự cập nhật.'],'7 ngày sau khi phát hành không có crash ở menu, và không ai báo chuột bị khóa hoặc không khóa được.'],
 ['Để sau',['Web đổi theo: menu mới, và phím stats từ A sang S. Trong lúc chờ, hai bên khác nhau nên đội hỗ trợ cần biết trước.','Smooth tăng buffer, do người phụ trách streaming làm.','Link mở app gửi kèm chế độ đã chọn. Hiện app vẫn đoán chế độ ban đầu theo fps.','Đếm số lần mở menu và nút nào được bấm. Chưa làm, nên sau khi phát hành chưa so được trước và sau bằng số.','Điều khiển bằng phím mũi tên và tay cầm.','Bản tiếng Việt và tiếng Indonesia.'],'']];
