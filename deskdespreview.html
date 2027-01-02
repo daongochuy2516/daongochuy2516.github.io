@@ -97,6 +97,7 @@ header p{font-size:19px}
 .dock .sep{width:1px;margin:10px -4px;background:#ffffff26}
 .dock.slim .o .t,.dock.tiny .t,.dock.bare .t,.dock.bare .st>:not(.dot){display:none}.dock.bare button{padding:0 6px}
 .tune{display:flex;justify-content:space-between;align-items:center;min-height:36px;padding:0 12px;font:400 16px/22px Roboto,sans-serif;color:#ffffffb8}
+#where button{margin-inline:-10px 0}#where button:disabled{color:#ffffff80;cursor:default}
 .tune button{min-height:28px;align-self:flex-end;padding:0 10px 8px;line-height:20px;margin-inline-end:-10px;border-radius:10px;color:var(--mint);font-weight:700}
 .see .hud{text-shadow:0 0 3px #000c,0 1px 2px #000c}.see .hud svg{filter:drop-shadow(0 0 2px #000b)}.see .cta{text-shadow:none}.see small,.see .hint,.see .cap,.see .v,.see .ping,.see .sbar span,.see .scard,.see .scard .set{color:#ffffffeb}.slide input:focus-visible{outline-offset:-5px;border-radius:12px}
 .pop{display:flex;flex-direction:column;width:min(360px,calc((100% - 32px)/var(--mk)));overflow:hidden;padding:10px;transform:scale(var(--mk));transform-origin:0 100%}
@@ -255,7 +256,7 @@ details[open] summary{margin-bottom:20px}
     <li><h3>Thanh ngang ở đáy</h3><p>Thay cho cột 440 px trong bản thiết kế ngày 04/12.</p></li>
     <li><h3>Mặc định nhỏ hơn, và chỉnh được cỡ</h3><p>Bản đầu chạy thật ở 1080p thì quá to, nên 100% bây giờ chỉ bằng 75% cỡ đó. Menu size nằm trong trang More, kéo từ 80% đến 200%, áp dụng lúc thả chuột. Nếu Windows đang phóng to màn hình (mục Scale) thì menu to theo.</p></li>
     <li><h3>Stats có hai kiểu, kéo đi đâu cũng được</h3><p>Top bar là một dòng, Panel là bảng đủ số. Lúc menu đang mở thì nắm vào là kéo được, mỗi kiểu nhớ chỗ riêng. Nếu để đúng chỗ thanh mở ra, stats tạm đứng phía trên, đóng menu thì về chỗ cũ.</p></li>
-    <li><h3>Có nút đưa stats về chỗ mặc định</h3><p>Kéo đi rồi thì trang Stats hiện “Moved by you” và nút Reset position. Nút này chỉ đưa kiểu đang chọn về chỗ đầu, cỡ giữ nguyên.</p></li>
+    <li><h3>Có nút đưa stats về chỗ mặc định</h3><p>Reset position nằm trong trang Stats, sáng lên khi stats đã bị kéo đi. Nút này chỉ đưa kiểu đang chọn về chỗ đầu, cỡ giữ nguyên.</p></li>
     <li><h3>Stats có cỡ riêng, không theo menu</h3><p>Top bar size và Panel size nằm trong trang Stats, cũng từ 80% đến 200%, đổi ngay khi kéo.</p></li>
     <li><h3>Con trỏ cho biết chỗ nào bấm được</h3><p>Trên nút và thanh kéo là bàn tay, trên stats là mũi tên bốn chiều, đang kéo thì giữ nguyên hình đó. Lúc chơi game với menu đóng, chỉ nút ở mép và các thẻ thông báo làm đổi con trỏ.</p></li>
     <li><h3>Hai nút luôn cách nhau ít nhất 12 px</h3><p>Tính ở cỡ 100%. Trong khoảng hở, con trỏ về mũi tên và bấm vào không có gì xảy ra, nhờ vậy từng nút tách hẳn ra.</p></li>
@@ -365,7 +366,7 @@ const VIEW={
  b:()=>{const it=(a,i,l,o)=>`<button data-a="${a}" aria-label="${l}" ${o} ${/^(go:more|full|go:stat|leave)$/.test(a)?'class="o"':''}>${ic(i)}<span class="t">${l}</span></button>`,e=p=>`aria-expanded="${s.page===p||s.st.includes(p)}"`;
   return`${s.page?`<div class="hud pop" id="pop">${sub(!s.st.length)}</div>`:may()?`<div class="hud pop" id="pop" style="padding:4px">${may()}</div>`:''}<div class="hud dock" id="panel"><span class="st">${status()}</span><span class="sep"></span>${it('go:pic','pic','Stream',e('pic'))}${it('go:srv','srv',srvName(),e('srv'))}${it('go:inp','mouse',MOUSE[s.mouse],e('inp'))}${it('full','full','Full screen',`role="switch" aria-checked="${s.full}"`)}${it('go:stat','stat','Stats',e('stat'))}${it('go:more','more','More',e('more'))}<span class="sep"></span>${it('leave','out','Leave','')}</div>`}
 };
-const where=()=>s.stats==='off'?'<span>Position</span>':spot[s.stats]?'<span>Moved by you</span><button data-a="home">Reset position</button>':'<span>Default position</span>';
+const where=()=>`<button data-a="home" ${spot[s.stats]?'':'disabled'}>Reset position</button>`;
 const room=()=>[$('screen').offsetWidth,$('screen').offsetHeight];
 const unit=p=>{const[W,H]=room();return Math.min(.75*p/100,W/440,H/440)};
 const GAP=8;
